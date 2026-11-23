@@ -48,6 +48,9 @@ FILE_EDIT_MAX_SIZE   = 2_000_000
 FILE_WRITE_MAX_BYTES = 1_000_000
 # 工具输出统一截断上限（executor 全局截断 + bash 流预截断共用）。
 TOOL_MAX_OUTPUT = 50_000
+# 并行区最大同时执行数（防止模型一批发大量只读/MCP 调用导致瞬时扇出过高；
+# 跨 session 共享同一个信号量——见 ToolExecutor.__init__）。
+TOOL_MAX_CONCURRENCY = 8
 
 # ── 搜索/列表限制 ────────────────────────────────────────────────
 GREP_MAX_RESULTS    = 100
@@ -267,7 +270,7 @@ _SETTINGS_FILE = KITTYMIND_DIR / "settings.json"
 _OVERRIDABLE = {
     "BASH_TIMEOUT", "BASH_MAX_TIMEOUT", "GIT_TIMEOUT",
     "FILE_READ_MAX_LINES", "FILE_READ_MAX_BYTES",
-    "FILE_EDIT_MAX_SIZE", "FILE_WRITE_MAX_BYTES", "TOOL_MAX_OUTPUT",
+    "FILE_EDIT_MAX_SIZE", "FILE_WRITE_MAX_BYTES", "TOOL_MAX_OUTPUT", "TOOL_MAX_CONCURRENCY",
     "GREP_MAX_RESULTS", "GREP_MAX_FILE_SIZE", "LS_MAX_ENTRIES",
     "GREP_CONTEXT_LINES", "LS_DEPTH", "GIT_LOG_COUNT", "SCREENSHOT_MONITOR",
     "SCREENSHOT_KEEP_MAX",

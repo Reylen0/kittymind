@@ -33,11 +33,7 @@ def extract_json_text(text: str, opener: str = "[", closer: str = "]") -> str | 
 
 def parse_tool_arguments(raw: object) -> tuple[dict | None, str | None]:
     """解析工具调用的 arguments，返回 (args, error)。
-
-    **error 非 None 时调用方必须拒绝执行**，不能兜底成 `{}`：工具会在「空参数」
-    下跑起来，而守护栏与权限判定同样是按 args 做的——静默失败等于既绕过检查、
-    又执行了一次参数错误的调用。宁可把错误回给模型让它重发。
-
+    **error 非 None 时调用方必须拒绝执行**，不能兜底成 `{}`
     arguments 缺省或空串视为合法无参调用（模型对无参工具常省略该字段）。
     """
     if isinstance(raw, dict):

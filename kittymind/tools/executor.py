@@ -6,15 +6,12 @@
   - guardrail 有值：启用失败循环/无进展检测
   - audit 有值：记录每次调用（脱敏后）到 SQLite + JSONL
 
-工具体本身（`tool.run`）是同步阻塞调用，`execute()` 用 `asyncio.to_thread` 丢进
-默认线程池；task 工具是例外（它本身要 `await` 子 Agent），走 `tool.arun`。
-**必须用 `asyncio.to_thread` 而不是裸 `run_in_executor`**：前者复制 contextvars，
-`bash_cwd` 等 ContextVar 在工具体内读取，裸换会静默丢 cwd。
-
 一次调用的六段管线拆成三个阶段（execute_batch 分区并行的基础）：
   - decide()   决策段：守护栏 before_call + 三道权限闸门。**串行**——守护栏记账
     是顺序状态机（streak 依赖前序结果），审批也按声明序逐个弹出。
-  - _run_body() 执行段：工具体 + 截断 + 脱敏。**可并行**——只依赖 (name, args)。
+  - _run_body() 执行段：工具体 + 截断 + 脱敏。**可并行**——只依赖 (name, args)，
+    但受 `cfg.TOOL_MAX_CONCURRENCY` 信号量限流（跨 session 共享一份，防止模型
+    一批发大量只读/MCP 调用时瞬时扇出过高）。
   - finalize() 收尾段：守护栏 after_call + 审计。**按声明序串行**——记账与
     审计落库的顺序确定性。
 """
@@ -65,6 +62,8 @@ class ToolExecutor:
         self._ask_fn = ask_fn
         self._guardrail = guardrail
         self._audit = audit
+        # 并发执行工具上限
+        self._concurrency_sem = asyncio.Semaphore(cfg.TOOL_MAX_CONCURRENCY)
 
     # ── 决策段（串行）────────────────────────────────────────────
 
@@ -77,8 +76,6 @@ class ToolExecutor:
         name = function.get("name", "")
         args, args_error = parse_tool_arguments(function.get("arguments"))
         if args_error is not None:
-            # fail-closed：参数解析失败时兜底成 {} 会让工具在空参数下跑，而守护栏
-            # 与权限判定也是按 args 做的 —— 静默失败等于既绕过检查又执行了错调用。
             args = {}
             logger.warning("工具 %s 的参数解析失败，已拒绝执行：%s", name, args_error)
             return _Decision(
@@ -125,7 +122,7 @@ class ToolExecutor:
                 # 必须是 to_thread（复制 contextvars），见模块 docstring
                 tool_result = await asyncio.to_thread(tool.run, d.args)
             ok, content = tool_result.ok, str(tool_result.content)
-            # 全局统一截断（对所有工具生效，故配置名是 TOOL_ 而非 BASH_）
+            # 全局统一截断
             if len(content) > cfg.TOOL_MAX_OUTPUT:
                 content = content[:cfg.TOOL_MAX_OUTPUT] + f"\n…[输出过长，已截断至 {cfg.TOOL_MAX_OUTPUT} 字符]"
         except Exception as e:
@@ -136,6 +133,15 @@ class ToolExecutor:
         if cfg.TOOL_REDACT_ENABLED:
             content = redact(content)
         return ok, content
+
+    async def _run_body_bounded(self, d: _Decision) -> tuple[bool, str]:
+        """`_run_body` 的限流包装：只用于 execute_batch 的并行区。
+
+        单发路径（execute / _finish_one）不经过这里——串行执行不存在扇出问题，
+        不需要占一个信号量名额。
+        """
+        async with self._concurrency_sem:
+            return await self._run_body(d)
 
     # ── 收尾段（按声明序串行）────────────────────────────────────
 
@@ -181,7 +187,8 @@ class ToolExecutor:
 
         分区规则：
           - 决策段对整批**按声明序串行**：守护栏记账看得到前序结果，审批逐个弹出；
-          - 连续的 `is_concurrency_safe=True` 调用划入同一并行区（asyncio.gather）；
+          - 连续的 `is_concurrency_safe=True` 调用划入同一并行区（asyncio.gather，
+            受 `cfg.TOOL_MAX_CONCURRENCY` 限流，见 `_run_body_bounded`）；
           - 非安全调用、被拦截调用自成一串行屏障——模型声明的顺序天然表达依赖
             （[read, edit, read] 中第二个 read 被edit 隔开，不会与第一个并行）；
           - 未声明安全的工具一律串行（fail-closed，BaseTool 默认 False）；
@@ -208,7 +215,7 @@ class ToolExecutor:
                    and _is_safe(decisions[j].tool)):
                 j += 1
             segment = decisions[i:j]
-            outs = await asyncio.gather(*(self._run_body(d) for d in segment))
+            outs = await asyncio.gather(*(self._run_body_bounded(d) for d in segment))
             for k, (seg_d, (ok, content)) in enumerate(zip(segment, outs, strict=True)):
                 results[i + k] = await self.finalize(seg_d, session_id, guardrail_state, ok, content)
             i = j

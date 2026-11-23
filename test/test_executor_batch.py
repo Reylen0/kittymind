@@ -123,6 +123,26 @@ async def test_undeclared_tool_defaults_to_serial():
     assert _max_concurrency(timeline) == 1, "未声明安全的工具必须串行"
 
 
+async def test_parallel_segment_respects_concurrency_cap(monkeypatch):
+    """并行区受 cfg.TOOL_MAX_CONCURRENCY 限流：5 个安全工具同批，峰值并发不超过 2。
+
+    信号量在 ToolExecutor.__init__ 里按当时的 cfg 值建一次，所以 monkeypatch
+    必须在构造 executor 之前生效。
+    """
+    from kittymind.config import cfg
+    monkeypatch.setattr(cfg, "TOOL_MAX_CONCURRENCY", 2)
+
+    timeline: list[tuple[str, float]] = []
+    reg = _MapRegistry({
+        f"read{i}": _ProbeTool(name=f"read{i}", safe=True, timeline=timeline)
+        for i in range(5)
+    })
+    executor = ToolExecutor(reg)
+    results = await executor.execute_batch([_call(f"read{i}") for i in range(5)])
+    assert [r["tool_call_id"] for r in results] == [f"call_read{i}" for i in range(5)]
+    assert _max_concurrency(timeline) == 2, "并行区峰值并发应被夹在 TOOL_MAX_CONCURRENCY"
+
+
 async def test_unknown_tool_errors_without_killing_batch():
     """registry 未命中的调用报错为该调用结果，同批其它调用不受影响。"""
     reg = _MapRegistry({
