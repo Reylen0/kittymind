@@ -71,6 +71,19 @@ def test_same_tool_failure_warn(ctrl, state):
     assert dec.action == "warn"
 
 
+def test_same_tool_failure_cleared_by_idempotent_success(ctrl, state):
+    """幂等工具（如 grep）换对参数成功一次后，连环失败计数应清零——
+    不该只对变更类工具生效，否则后续偶发失败会在远低于阈值的次数里误报 warn。"""
+    for i in range(1, 3):
+        ctrl.after_call(state, "grep", {"pattern": f"bad{i}"}, "Error: fail", True)
+    # 换个参数成功一次
+    ctrl.after_call(state, "grep", {"pattern": "good"}, "match found", False)
+    # 再失败 1 次：若计数未清零会是 3（达到 warn 阈值），清零后应只是 1
+    dec = ctrl.after_call(state, "grep", {"pattern": "bad3"}, "Error: fail", True)
+    assert dec.action == "allow"
+    assert state.same_tool_failure_counts["grep"] == 1
+
+
 # ── GuardrailController — 无进展空转 ────────────────────────────────
 
 def test_no_progress_warn_idempotent(ctrl, state):

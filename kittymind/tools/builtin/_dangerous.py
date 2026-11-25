@@ -32,11 +32,7 @@ _RE = re.compile("|".join(f"(?:{p})" for p, _ in DANGEROUS_COMMANDS), re.IGNOREC
 
 
 def find_dangerous(command: str) -> str | None:
-    """返回命中的拒绝理由；未命中返回 None。
-
-    逐条匹配而非用联合正则，是为了拿到**具体理由**（联合正则只能给出「命中了」）。
-    12 条模式的逐条 search 开销可忽略，换来的可读性值得。
-    """
+    """返回命中的拒绝理由；未命中返回 None"""
     if not command:
         return None
     for pattern, reason in DANGEROUS_COMMANDS:

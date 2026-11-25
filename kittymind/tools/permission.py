@@ -28,10 +28,6 @@ from .mcp.trust import is_auto_approved, is_mcp_tool
 # 能力等同 bash，因此必须与 bash 一视同仁。
 _SHELL_TOOLS: set[str] = {"bash", "verify"}
 
-# 黑名单本体在 builtin/_dangerous.py（全仓唯一事实源，叶子模块）。
-# 放在那边而不是这里：permission 依赖 bash_tool 取 bash_cwd，
-# 表若定义在本模块，bash_tool 回头 import 就成环。
-
 # git 附加参数中的破坏性 / 改写历史选项（长选项按前缀匹配，短选项按整词匹配）
 _GIT_DANGEROUS_FLAGS: list[str] = [
     "--force", "--amend", "--hard", "--delete", "--no-verify",
@@ -78,9 +74,6 @@ _RULES: list[tuple[set, object, str]] = [
         _check_path_outside,  # 唯一参数就是 args，无需 lambda 包装
         "读取路径在工作目录之外",
     ),
-    # 读类搜索工具：同样是「把文件内容送到模型」，与 file_read 同级对待。
-    # 曾遗漏 glob/grep/ls——三者都能指定 path，等于给了一条无审批的跨工作区读取通道。
-    # （glob 的 pattern 另可带 ../ 逃逸，已在 glob_tool 内部按 root 做 containment 过滤。）
     (
         {"glob", "grep", "ls"},
         _check_path_outside,  # 唯一参数就是 args，无需 lambda 包装
@@ -143,12 +136,6 @@ _RULES: list[tuple[set, object, str]] = [
         "verify 会执行任意命令（能力等同于 bash）",
     ),
 ]
-
-
-def _inside_workdir(path: str, workdir: str) -> bool:
-    """兼容旧调用点；实现统一在 _paths.is_inside。"""
-    return is_inside(path, workdir)
-
 
 def _has_any(text: str, patterns: list[str]) -> bool:
     t = text.lower()
@@ -219,8 +206,8 @@ async def check_permission(
         if is_auto_approved(name):
             return None
         if ask_fn is None:
-            return None  # 与下面 _RULES 的约定一致：无审批入口场景直接放行
-        if not await ask_fn(name, args, "调用外部 MCP 工具（来自第三方 MCP Server，内容不受本项目控制）"):
+            return None
+        if not await ask_fn(name, args, "调用外部 MCP 工具（来自第三方 MCP Server，内容不受本程序控制）"):
             return "用户拒绝执行"
         return None
 

@@ -214,11 +214,12 @@ class GuardrailController:
         self, state: GuardrailTurnState, sig: ToolCallSignature, name: str, result_hash: str
     ) -> GuardrailDecision:
         state.exact_failure_counts.pop(sig, None)
+        state.same_tool_failure_counts.pop(name, None)
 
-        # 变更类工具成功 → 所有已失败 sig 标记进展，清 same_tool 计数
+        # 变更类工具成功 → 所有已失败 sig 标记进展（跨签名语义，仅变更类工具适用：
+        # 幂等工具的成功不代表"模型换了新思路"，不应影响其它签名的精确失败计数）
         if name in MUTATING_TOOLS:
             state.progress_since_failure.update(dict.fromkeys(state.exact_failure_counts, True))
-            state.same_tool_failure_counts.pop(name, None)
 
         # 幂等只读工具：无进展检测
         if name in IDEMPOTENT_TOOLS:
