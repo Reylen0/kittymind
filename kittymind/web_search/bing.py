@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..net_retry import call_with_retry
 from .base import SearchResult
 
 
@@ -13,9 +14,12 @@ class BingBackend:
         self._client = httpx.Client(timeout=timeout, headers={"Ocp-Apim-Subscription-Key": api_key})
 
     def search(self, query: str, top_k: int) -> list[SearchResult]:
-        resp = self._client.get(self._url, params={"q": query, "count": top_k})
-        resp.raise_for_status()
-        data = resp.json()
+        def _get():
+            resp = self._client.get(self._url, params={"q": query, "count": top_k})
+            resp.raise_for_status()
+            return resp
+
+        data = call_with_retry(_get, label="bing").json()
         pages = (data.get("webPages") or {}).get("value") or []
         return [
             SearchResult(

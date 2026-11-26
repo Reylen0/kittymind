@@ -10,6 +10,7 @@
 import httpx
 import pytest
 
+from kittymind.config import cfg
 from kittymind.tools.builtin.web_extract_tool import WebExtractTool
 from kittymind.web_extract import WebExtractError, extract_text, fetch_html
 
@@ -145,6 +146,41 @@ def test_fetch_html_maps_timeout(monkeypatch):
 
     with pytest.raises(WebExtractError, match="超时"):
         fetch_html("http://example.com", timeout=5, max_bytes=10_000)
+
+
+def test_fetch_html_retries_transient_5xx_then_succeeds(monkeypatch):
+    """瞬时 5xx 在内部重试，对调用方不可见；GET 幂等所以整页重下无副作用。"""
+    monkeypatch.setattr(cfg, "TOOL_NETWORK_RETRY_BASE_DELAY", 0.001)
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        if len(calls) <= 2:
+            return httpx.Response(503, content=b"busy")
+        return httpx.Response(
+            200, headers={"content-type": "text/html; charset=utf-8"},
+            content="<p>恢复了</p>".encode("utf-8"),
+        )
+    _mock_client_factory(monkeypatch, handler)
+
+    html = fetch_html("http://example.com", timeout=5, max_bytes=10_000)
+    assert "恢复了" in html
+    assert len(calls) == 3  # 首发失败 2 次 + 第 3 次成功
+
+
+def test_fetch_html_does_not_retry_404(monkeypatch):
+    """4xx 是确定性错误，重试也不会变，应只请求一次。"""
+    monkeypatch.setattr(cfg, "TOOL_NETWORK_RETRY_BASE_DELAY", 0.001)
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(404, headers={"content-type": "text/html"}, content=b"nope")
+    _mock_client_factory(monkeypatch, handler)
+
+    with pytest.raises(WebExtractError, match="HTTP 404"):
+        fetch_html("http://example.com/missing", timeout=5, max_bytes=10_000)
+    assert len(calls) == 1
 
 
 # ── WebExtractTool ────────────────────────────────────────────────

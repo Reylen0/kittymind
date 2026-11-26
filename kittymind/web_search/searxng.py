@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from ..net_retry import call_with_retry
 from .base import SearchResult
 
 
@@ -17,9 +18,12 @@ class SearxngBackend:
         self._client = httpx.Client(timeout=timeout, headers=headers)
 
     def search(self, query: str, top_k: int) -> list[SearchResult]:
-        resp = self._client.get(self._url, params={"q": query, "format": "json"})
-        resp.raise_for_status()
-        data = resp.json()
+        def _get():
+            resp = self._client.get(self._url, params={"q": query, "format": "json"})
+            resp.raise_for_status()
+            return resp
+
+        data = call_with_retry(_get, label="searxng").json()
         return [
             SearchResult(
                 title=str(item.get("title") or ""),

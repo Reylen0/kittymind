@@ -138,6 +138,14 @@ WEB_SEARCH_TIMEOUT = 10
 WEB_EXTRACT_TIMEOUT   = 15
 WEB_EXTRACT_MAX_BYTES = 3_000_000  # 下载硬上限：流式读取中途超限即中断，不等整页拉完才发现是个大文件
 
+# ── 网络类工具重试（web_search / web_extract，仅瞬时错误：超时/连接失败/429/5xx）──
+# 与 LLM_RETRY_* 同一套哲学（见 core/llm.py）：重试发生在工具/后端内部，对模型
+# 和对话历史不可见——模型只看到最终一条结果，不会因为"偷偷重试了几次"被
+# guardrails 的同参数连续失败检测误判成在瞎重试。4xx（除 429）/ 协议错误 /
+# 内容类型不符等确定性错误不重试，重试它们只会原样失败 N 次，白白拖长响应时间。
+TOOL_NETWORK_RETRY_MAX_ATTEMPTS = 2     # 最大重试次数（不含首次尝试）
+TOOL_NETWORK_RETRY_BASE_DELAY   = 0.5   # 指数退避基础秒数：第 n 次重试等待 base * 2**n 左右
+
 # ── Agent ────────────────────────────────────────────────────────
 AGENT_MAX_ITERATIONS = 50
 
@@ -280,6 +288,7 @@ _OVERRIDABLE = {
     "EMBEDDING_BATCH", "EMBEDDING_TIMEOUT",
     "WEB_SEARCH_BACKEND", "WEB_SEARCH_BASE_URL", "WEB_SEARCH_MAX_RESULTS", "WEB_SEARCH_TIMEOUT",
     "WEB_EXTRACT_TIMEOUT", "WEB_EXTRACT_MAX_BYTES",
+    "TOOL_NETWORK_RETRY_MAX_ATTEMPTS", "TOOL_NETWORK_RETRY_BASE_DELAY",
     "MEMORY_RECALL_MODE", "MEMORY_VECTOR_TOP_K", "MEMORY_RECALL_KEYWORD_WEIGHT",
     "MEMORY_RECALL_TIMEOUT", "MEMORY_RECALL_MIN_SCORE", "MEMORY_RECALL_MIN_MARGIN",
     "MEMORY_INDEX_TEXT_BODY_CHARS",

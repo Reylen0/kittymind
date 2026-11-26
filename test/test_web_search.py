@@ -6,6 +6,7 @@
   2. WebSearchTool 在后端缺失 / 搜索失败 / 正常返回时的工具结果
 """
 
+import httpx
 import pytest
 
 from kittymind.config import cfg
@@ -173,3 +174,47 @@ def test_is_concurrency_safe_and_idempotent():
     assert WebSearchTool.is_concurrency_safe is True
     assert "web_search" in IDEMPOTENT_TOOLS
     assert "web_search" not in MUTATING_TOOLS
+
+
+# ── 后端瞬时错误重试 ──────────────────────────────────────────────
+
+def _tavily_with_transport(monkeypatch, handler):
+    """构造 TavilyBackend 并把它的 httpx.Client 换成 MockTransport。"""
+    from kittymind.web_search.tavily import TavilyBackend
+
+    monkeypatch.setattr(cfg, "TOOL_NETWORK_RETRY_BASE_DELAY", 0.001)
+    backend = TavilyBackend("test-key")
+    backend._client = httpx.Client(transport=httpx.MockTransport(handler))
+    return backend
+
+
+def test_tavily_retries_transient_error(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        if len(calls) == 1:
+            return httpx.Response(502, content=b"bad gateway")
+        return httpx.Response(200, json={
+            "results": [{"title": "标题", "url": "http://a.com", "content": "摘要"}],
+        })
+
+    backend = _tavily_with_transport(monkeypatch, handler)
+    results = backend.search("q", 1)
+
+    assert [r.title for r in results] == ["标题"]
+    assert len(calls) == 2, "502 应被当作瞬时错误重试一次"
+
+
+def test_tavily_does_not_retry_auth_error(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(401, content=b"unauthorized")
+
+    backend = _tavily_with_transport(monkeypatch, handler)
+
+    with pytest.raises(httpx.HTTPStatusError):
+        backend.search("q", 1)
+    assert len(calls) == 1, "401 是业务错误，重试也不会变"

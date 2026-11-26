@@ -13,6 +13,8 @@ from __future__ import annotations
 import re
 from html.parser import HTMLParser
 
+from .net_retry import call_with_retry
+
 _SKIP_TAGS = frozenset({"script", "style", "noscript", "template", "svg"})
 _BLOCK_TAGS = frozenset({
     "p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6",
@@ -100,6 +102,10 @@ def fetch_html(url: str, *, timeout: float, max_bytes: int) -> str:
 
     流式读取、边读边累计字节数，一旦超过 max_bytes 立即中断连接——不等整页
     下完再截断：对方若是个几百 MB 的大文件，那样会先把带宽和内存都吃掉。
+
+    瞬时网络错误（超时/连接失败/429/5xx）在内部按 TOOL_NETWORK_RETRY_* 重试，
+    对调用方不可见；确定性错误（4xx、协议、内容类型不符）不重试，直接失败。
+    GET 天然幂等，整页重下没有副作用。
     """
     import httpx  # 懒导入：与 web_search/*.py 各后端一致的风格
 
@@ -107,9 +113,11 @@ def fetch_html(url: str, *, timeout: float, max_bytes: int) -> str:
     if scheme not in ("http", "https"):
         raise WebExtractError(f"不支持的 URL 协议：{scheme or url!r}（仅支持 http/https）")
 
-    headers = {"User-Agent": "Mozilla/5.0 (compatible; KittyMind/1.0; +web_extract tool)"}
-    content_type = ""
-    try:
+    def _fetch() -> tuple[bytes, str]:
+        # 超出字节上限 / 内容类型不符是 WebExtractError，不是 httpx 异常——
+        # call_with_retry 只捕获并判断 httpx 瞬时错误，其余异常原样上抛，
+        # 因此这两类确定性失败不会被重试。
+        headers = {"User-Agent": "Mozilla/5.0 (compatible; KittyMind/1.0; +web_extract tool)"}
         with httpx.Client(timeout=timeout, follow_redirects=True, headers=headers) as client, \
                 client.stream("GET", url) as resp:
             resp.raise_for_status()
@@ -123,7 +131,10 @@ def fetch_html(url: str, *, timeout: float, max_bytes: int) -> str:
                 if total > max_bytes:
                     raise WebExtractError(f"网页正文超过 {max_bytes} 字节上限，已中断下载")
                 chunks.append(chunk)
-            raw = b"".join(chunks)
+            return b"".join(chunks), content_type
+
+    try:
+        raw, content_type = call_with_retry(_fetch, label=f"web_extract {url}")
     except httpx.TimeoutException as e:
         raise WebExtractError(f"请求超时（{timeout}s）") from e
     except httpx.HTTPStatusError as e:
