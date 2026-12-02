@@ -1,4 +1,4 @@
-"""字节解码策略（kittymind.encoding）的特征测试。
+"""字节解码策略（kittymind.common.encoding）的特征测试。
 
 动机：file_read/file_edit/grep/git/bash 等工具过去各自固定一种编码假设
 （硬编码 utf-8，或固定 Windows OEM 代码页），在遇到非 UTF-8 源文件/子进程
@@ -8,8 +8,8 @@
 
 import pytest
 
-import kittymind.encoding as encoding_mod
-from kittymind.encoding import decode_bytes, decode_subprocess_output, split_lines
+import kittymind.common.encoding as encoding_mod
+from kittymind.common.encoding import decode_bytes, decode_subprocess_output, split_lines
 
 
 def test_utf8_bytes_decode_as_is():

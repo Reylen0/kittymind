@@ -86,8 +86,8 @@ def test_glob_still_finds_files_inside(ws):
 
 
 def test_file_read_auto_falls_back_to_gbk_for_non_utf8_file(ws, monkeypatch):
-    """file_read 默认 utf-8 参数不该在非 UTF-8 源文件上硬解出乱码（见 kittymind.encoding）。"""
-    import kittymind.encoding as encoding_mod
+    """file_read 默认 utf-8 参数不该在非 UTF-8 源文件上硬解出乱码（见 kittymind.common.encoding）。"""
+    import kittymind.common.encoding as encoding_mod
 
     monkeypatch.setattr(encoding_mod, "SYSTEM_ENCODING", "gbk")
     target = Path(ws) / "legacy.txt"
@@ -101,7 +101,7 @@ def test_file_read_auto_falls_back_to_gbk_for_non_utf8_file(ws, monkeypatch):
 
 
 def test_grep_finds_match_in_non_utf8_file(ws, monkeypatch):
-    import kittymind.encoding as encoding_mod
+    import kittymind.common.encoding as encoding_mod
 
     monkeypatch.setattr(encoding_mod, "SYSTEM_ENCODING", "gbk")
     (Path(ws) / "legacy.txt").write_bytes("搜索目标行\n".encode("gbk"))
@@ -116,7 +116,7 @@ def test_file_read_line_numbers_do_not_split_on_form_feed(ws):
     """文件里的分页符 \\f(FF) 不该被当成行尾——否则行号跟编辑器里看到的错位。
 
     `str.splitlines()` 认 Unicode 分段符（FF/VT 等），文本模式 readlines() 不认；
-    file_read 必须对齐 readlines() 的语义（见 kittymind.encoding.split_lines）。
+    file_read 必须对齐 readlines() 的语义（见 kittymind.common.encoding.split_lines）。
     """
     (Path(ws) / "paged.txt").write_bytes(b"a\x0cb\nc\nv\x0bf\n")
 

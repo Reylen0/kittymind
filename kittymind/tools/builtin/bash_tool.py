@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from ..base import BaseTool, ToolResult
 from ...config import cfg
-from ...encoding import decode_subprocess_output
+from ...common.encoding import decode_subprocess_output
 from ._dangerous import find_dangerous
 
 # 由 KittyAgent 在每次 run_conversation 开始前设置

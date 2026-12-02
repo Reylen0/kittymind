@@ -6,7 +6,7 @@ from ..base import BaseTool, ToolResult
 from ._fmt import human_size
 from ._paths import resolve_path
 from ...config import cfg
-from ...encoding import decode_bytes, split_lines
+from ...common.encoding import decode_bytes, split_lines
 
 
 class FileReadToolParam(BaseModel):

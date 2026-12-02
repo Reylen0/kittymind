@@ -40,7 +40,7 @@ from kittymind.tools.builtin.write_skill_tool import WriteSkillTool
 from kittymind.tools.mcp.loader import discover_mcp_tools
 from kittymind.memory.store import MemoryStore
 from kittymind.skills.store import SkillStore
-from kittymind.logging_setup import setup_logging
+from kittymind.common.logging_setup import setup_logging
 from kittymind.config import cfg
 from server.permission_bridge import PermissionBridge
 

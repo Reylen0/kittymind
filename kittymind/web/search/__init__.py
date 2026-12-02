@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 import os
 
-from ..config import cfg
+from ...config import cfg
 from .base import BaseWebSearchBackend, SearchResult
 
 logger = logging.getLogger(__name__)

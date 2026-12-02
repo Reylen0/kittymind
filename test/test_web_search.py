@@ -11,7 +11,7 @@ import pytest
 
 from kittymind.config import cfg
 from kittymind.tools.builtin.web_search_tool import WebSearchTool, WebSearchToolParam
-from kittymind.web_search import SearchResult, get_web_search_backend, reset_web_search_backend
+from kittymind.web.search import SearchResult, get_web_search_backend, reset_web_search_backend
 
 _ENV_KEYS = ("WEB_SEARCH_BACKEND", "WEB_SEARCH_BASE_URL", "WEB_SEARCH_API_KEY")
 
@@ -71,7 +71,7 @@ def test_tavily_builds_with_key(monkeypatch):
 def test_backend_env_overrides_settings(monkeypatch):
     monkeypatch.setattr(cfg, "WEB_SEARCH_BACKEND", "bing", raising=False)
     _set_env(monkeypatch, WEB_SEARCH_BACKEND="tavily", WEB_SEARCH_API_KEY="k")
-    from kittymind.web_search import web_search_settings
+    from kittymind.web.search import web_search_settings
     backend, _ = web_search_settings()
     assert backend == "tavily"
 
@@ -180,7 +180,7 @@ def test_is_concurrency_safe_and_idempotent():
 
 def _tavily_with_transport(monkeypatch, handler):
     """构造 TavilyBackend 并把它的 httpx.Client 换成 MockTransport。"""
-    from kittymind.web_search.tavily import TavilyBackend
+    from kittymind.web.search.tavily import TavilyBackend
 
     monkeypatch.setattr(cfg, "TOOL_NETWORK_RETRY_BASE_DELAY", 0.001)
     backend = TavilyBackend("test-key")

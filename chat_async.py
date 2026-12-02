@@ -13,7 +13,7 @@ load_dotenv()
 
 from kittymind.session import SessionManager
 from kittymind.core import BaseAgentLLM
-from kittymind.logging_setup import setup_logging
+from kittymind.common.logging_setup import setup_logging
 from kittymind.events import EventBus, AGENT_THINKING, AGENT_TOOL_CALL, AGENT_TOOL_RESULT, AGENT_DONE
 from kittymind.tools import GetCurrentTimeTool
 from kittymind.agent import KittyAgent

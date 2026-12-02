@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from kittymind.config import cfg
-from kittymind.net_retry import call_with_retry, is_transient_http_error
+from kittymind.common.net_retry import call_with_retry, is_transient_http_error
 
 
 @pytest.fixture(autouse=True)

@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from ..base import BaseTool, ToolResult
 from ...config import cfg
-from ...encoding import decode_subprocess_output
+from ...common.encoding import decode_subprocess_output
 
 _ALLOWED_ACTIONS = {"status", "diff", "add", "commit", "log", "branch", "show"}
 

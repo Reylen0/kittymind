@@ -12,7 +12,7 @@ import pytest
 
 from kittymind.config import cfg
 from kittymind.tools.builtin.web_extract_tool import WebExtractTool
-from kittymind.web_extract import WebExtractError, extract_text, fetch_html
+from kittymind.web.extract import WebExtractError, extract_text, fetch_html
 
 
 # ── extract_text() ───────────────────────────────────────────────

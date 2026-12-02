@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 from ..base import BaseTool, ToolResult
 from ...config import cfg
-from ...web_search import get_web_search_backend
+from ...web.search import get_web_search_backend
 
 
 class WebSearchToolParam(BaseModel):

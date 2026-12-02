@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from ..base import BaseTool, ToolResult
 from ._paths import resolve_path
 from ...config import cfg
-from ...encoding import decode_bytes, split_lines
+from ...common.encoding import decode_bytes, split_lines
 
 # SKIP_DIRS / BINARY_EXTS 不在 _OVERRIDABLE 里，是常量而非可覆盖配置，故模块级捕获无害。
 _SKIP_DIRS     = cfg.SKIP_DIRS

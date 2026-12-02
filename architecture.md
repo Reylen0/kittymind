@@ -26,8 +26,8 @@
    - 4.11 [usage/ — 用量与成本](#411-usage--用量与成本)
    - 4.12 [skills/ — 技能系统](#412-skills--技能系统)
    - 4.13 [workspace/ — 工作区](#413-workspace--工作区)
-   - 4.14 [web_search/ 与 web_extract.py — 联网能力](#414-web_search-与-web_extractpy--联网能力)
-   - 4.15 [encoding / logging / prompts / net_retry](#415-encoding--logging--prompts--net_retry)
+   - 4.14 [kittymind/web/ — 联网能力](#414-kittymindweb--联网能力)
+   - 4.15 [kittymind/common/ 与 prompts.py](#415-kittymindcommon-与-promptspy)
    - 4.16 [server/ — WebSocket 服务与 RPC](#416-server--websocket-服务与-rpc)
 5. [一次对话的完整生命周期](#5-一次对话的完整生命周期)
 6. [贯穿全项目的设计原则](#6-贯穿全项目的设计原则)
@@ -146,11 +146,9 @@ CLI 入口 `chat_async.py` 是同一套组装的简化版（工具更少、`ask_
 | `kittymind/usage/` | 按 turn 聚合用量、价目表、成本估算 | `agent/`、`server/` |
 | `kittymind/skills/` | 技能文档存储与 frontmatter | `agent/`、工具 |
 | `kittymind/workspace/` | 工作区 JSON CRUD | `agent/`、`server/` |
-| `kittymind/web_search/` | 搜索后端 Protocol 与 Tavily/Bing/SearXNG 实现 | `tools/builtin/web_search_tool.py` |
-| `kittymind/web_extract.py` | 网页下载 + HTML 正文提取 | `tools/builtin/web_extract_tool.py` |
-| `kittymind/net_retry.py` | 网络工具瞬时错误重试 | 搜索后端、`web_extract` |
-| `kittymind/encoding.py` | 文件/子进程字节解码与行切分 | 多个工具、验证器 |
-| `kittymind/logging_setup.py` | 根 logger 配置（stderr） | `server/app.py`、CLI |
+| `kittymind/web/search/` | 搜索后端 Protocol 与 Tavily/Bing/SearXNG 实现 | `tools/builtin/web_search_tool.py` |
+| `kittymind/web/extract.py` | 网页下载 + HTML 正文提取 | `tools/builtin/web_extract_tool.py` |
+| `kittymind/common/` | 横切基础设施：`encoding.py`（字节解码/行切分）、`logging_setup.py`（根 logger 配置）、`net_retry.py`（网络工具瞬时错误重试） | 多个工具、验证器、搜索后端、`web/extract.py`、`server/app.py` |
 | `kittymind/prompts.py` | 所有 prompt 常量与构建函数 | `agent/`、`context/`、`memory/`、`tools/` |
 | `server/` | WS 服务、RPC 路由、审批桥 | Electron |
 | `electron/` | 桌面壳与渲染层 | 用户 |
@@ -160,8 +158,8 @@ CLI 入口 `chat_async.py` 是同一套组装的简化版（工具更少、`ask_
 ```
 server/  →  agent/  →  tools/  →  memory/  →  embeddings/
              │           │         session/     storage/
-             │           └── context/  usage/  events/  skills/  workspace/  web_search/
-             └── core/  prompts.py  config.py
+             │           └── context/  usage/  events/  skills/  workspace/  web/
+             └── core/  prompts.py  config.py  common/
 ```
 
 - `storage/` 不含业务语义，被 `session/` 与 `tools/audit.py` 共用（`session/` 不能被 `tools/` 反向依赖）。
@@ -870,15 +868,17 @@ frontmatter v2 模型：字段定义、默认值、序列化、解析。
 
 ---
 
-### 4.14 `web_search/` 与 `web_extract.py` — 联网能力
+### 4.14 `kittymind/web/` — 联网能力
 
-#### 4.14.1 `web_search/`
+`web/search/`（多后端，可插拔）与 `web/extract.py`（单一实现）归在同一个包下——两者配套使用：`web_search` 工具拿标题/链接/摘要列表，`web_extract` 工具深入抓某一页的完整正文。
+
+#### 4.14.1 `web/search/`
 
 - `base.py`：`SearchResult(title, url, snippet)`；`BaseWebSearchBackend` Protocol——失败抛异常，不返回空列表冒充"查无结果"。
 - `tavily.py` / `bing.py` / `searxng.py`：各自的 HTTP 请求与响应映射；请求闭包里调用 `call_with_retry`（`raise_for_status` 必须在重试闭包内，否则 5xx 走不到重试）。
 - `__init__.py`：`get_web_search_backend()`——后端从 `WEB_SEARCH_BACKEND` 环境变量或 settings 读，密钥只从 `WEB_SEARCH_API_KEY`；非法后端/缺 key/缺 base_url 告警一次并返回 None；构造失败不缓存。
 
-#### 4.14.2 `web_extract.py`
+#### 4.14.2 `web/extract.py`
 
 - `fetch_html(url, timeout, max_bytes)`：httpx 流式 GET，边读边累计字节，超限立即中断（不等整页下完）；校验 content-type 为 HTML 或 `text/*`（非网页内容直接拒绝）；瞬时错误走 `call_with_retry`；按 content-type 的 charset 解码。
 - `_TextExtractor(HTMLParser)`：跳过 `script/style/noscript/template/svg`，块级标签插换行，`title` 单独提取。
@@ -886,27 +886,28 @@ frontmatter v2 模型：字段定义、默认值、序列化、解析。
 - `WebExtractError`：抓取/解析失败的用户可读错误。
 - 单一实现，不套 Protocol/工厂；不是 readability，只做标签剥离与空白归一。
 
-#### 4.14.3 `net_retry.py`
-
-- `is_transient_http_error(e)`：httpx 超时/网络错误、429、5xx 为瞬时；其余 4xx 不重试。
-- `retry_delay(attempt)`：指数退避 + 抖动。
-- `call_with_retry(func, label)`：同步重试包装，耗尽后原样抛出。
+两者都依赖 `common/net_retry.py` 的瞬时错误重试（见 4.15）。
 
 ---
 
-### 4.15 `encoding / logging / prompts / net_retry`
+### 4.15 `kittymind/common/` 与 `prompts.py`
 
-- `encoding.py`：
+`common/` 是与具体业务域无关的横切基础设施——和 `config.py`/`prompts.py` 不同，那两个是包根下的全局一等公民模块，`common/` 下的模块可以被任意子包依赖，但本身不含业务逻辑。
+
+- `common/encoding.py`：
   - `SYSTEM_ENCODING`：Windows 取 `GetOEMCP()`，POSIX 取 locale 偏好；
   - `decode_bytes(raw, encoding)`：显式非 utf-8 编码失败直接抛；默认 utf-8 失败才回退本机编码，再失败 `errors="replace"`；统一 `\r\n`/`\r` 为 `\n`；
   - `decode_subprocess_output(raw)`：先 UTF-8，再系统代码页；
   - `split_lines(text)`：只按 `\n` 切，保留行尾 `\n`，避免 `splitlines()` 把 VT/FF 当行尾导致行号错位。
-- `logging_setup.py`：`setup_logging(level)` 幂等安装 stderr handler；级别取自 `cfg.LOG_LEVEL`，非法值告警并回退 INFO。
-- `prompts.py`：
+- `common/logging_setup.py`：`setup_logging(level)` 幂等安装 stderr handler；级别取自 `cfg.LOG_LEVEL`，非法值告警并回退 INFO。
+- `common/net_retry.py`（服务于 `web/` 各后端与 `web/extract.py`）：
+  - `is_transient_http_error(e)`：httpx 超时/网络错误、429、5xx 为瞬时；其余 4xx 不重试；
+  - `retry_delay(attempt)`：指数退避 + 抖动；
+  - `call_with_retry(func, label)`：同步重试包装，耗尽后原样抛出。
+- `prompts.py`（不属于 `common/`，仍在包根，和 `config.py` 一样是全局一等公民模块）：
   - `build_system_prompt(tools)`：从工具描述生成主 Agent system prompt（工具列表 + 行为规范）；
   - `build_subtask_prompt(tools)`：子 Agent 专用 prompt；
   - 压缩摘要 system + 模板、记忆提取/整合/召回 prompt、召回段与技能目录标题。
-- `net_retry.py`：见 4.14.3。
 
 ---
 
@@ -1151,7 +1152,7 @@ RPC 方法：
 
 - LLM：在 `core/llm_adapters.py` 实现 `BaseLLMAdapter`（`_create_client`、`invoke`、`async_stream_with_tools`），并在 `create_adapter()` 里按模型名分派。
 - Embedding：实现 `BaseEmbedding`（`model_id/dim/embed`），在 `embeddings/__init__.py::_build` 或工厂里接入。
-- 搜索：实现 `BaseWebSearchBackend`（`search(query, top_k)`），在 `web_search/__init__.py::_build` 注册后端名。
+- 搜索：实现 `BaseWebSearchBackend`（`search(query, top_k)`），在 `web/search/__init__.py::_build` 注册后端名。
 
 ### 9.3 新增一个 RPC 方法
 
@@ -1214,7 +1215,8 @@ description: 一句话说明什么时候用
 |---|---|
 | `chat_async.py` | CLI 演示入口：加载 `.env`、选历史会话、构造精简工具集与 `KittyAgent`，逐字打印流式回复 |
 | `pyproject.toml` | 依赖、ruff、pytest 配置 |
-| `ARCHITECTURE.md` | 路线图/Phase 记录（历史文档） |
+| `architecture.md` | 架构与模块详解（本文档） |
+| `MILESTONES.md` | 里程碑与各 Phase 实现状态（历史路线图） |
 
 ### `kittymind/`
 
@@ -1222,11 +1224,7 @@ description: 一句话说明什么时候用
 |---|---|
 | `__init__.py` | 包根；PEP 562 懒导出 `KittyAgent`，避免导入子模块时拉起整棵依赖 |
 | `config.py` | 全局配置单例 `cfg`、settings.json 覆盖、类型转换与告警 |
-| `encoding.py` | 字节解码（UTF-8/系统编码回退）、子进程输出解码、按 `\n` 切行 |
-| `logging_setup.py` | 根 logger 的 stderr handler（幂等） |
-| `net_retry.py` | 网络工具瞬时错误识别与指数退避重试 |
 | `prompts.py` | 所有 prompt 常量与构建函数 |
-| `web_extract.py` | 网页下载 + HTML 正文提取 |
 
 ### `kittymind/core/`
 
@@ -1310,7 +1308,24 @@ description: 一句话说明什么时候用
 | `atomic.py` | 原子文本写 |
 | `__init__.py` | 统一导出 |
 
-### `kittymind/events/`、`usage/`、`skills/`、`workspace/`、`web_search/`
+### `kittymind/common/`
+
+| 文件 | 作用 |
+|---|---|
+| `encoding.py` | 字节解码（UTF-8/系统编码回退）、子进程输出解码、按 `\n` 切行 |
+| `logging_setup.py` | 根 logger 的 stderr handler（幂等） |
+| `net_retry.py` | 网络工具瞬时错误识别与指数退避重试 |
+
+### `kittymind/web/`
+
+| 文件 | 作用 |
+|---|---|
+| `extract.py` | 网页下载 + HTML 正文提取 |
+| `search/base.py` | 搜索结果与后端 Protocol |
+| `search/tavily.py` / `bing.py` / `searxng.py` | 三个搜索后端 |
+| `search/__init__.py` | 后端工厂与告警 |
+
+### `kittymind/events/`、`usage/`、`skills/`、`workspace/`
 
 | 文件 | 作用 |
 |---|---|
@@ -1321,9 +1336,6 @@ description: 一句话说明什么时候用
 | `skills/schema.py` | 技能 frontmatter |
 | `skills/store.py` | 技能列表/读取/写入 |
 | `workspace/manager.py` | 工作区 JSON CRUD |
-| `web_search/base.py` | 搜索结果与后端 Protocol |
-| `web_search/tavily.py` / `bing.py` / `searxng.py` | 三个搜索后端 |
-| `web_search/__init__.py` | 后端工厂与告警 |
 
 ### `server/`
 

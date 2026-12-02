@@ -15,7 +15,7 @@ import logging
 import pytest
 
 from kittymind.config import cfg
-from kittymind.logging_setup import _StderrHandler, _resolve_level, setup_logging
+from kittymind.common.logging_setup import _StderrHandler, _resolve_level, setup_logging
 
 
 @pytest.fixture

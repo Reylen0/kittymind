@@ -3,7 +3,7 @@
 import logging
 import sys
 
-from .config import cfg
+from ..config import cfg
 
 _FORMAT = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
 _DATEFMT = "%H:%M:%S"

@@ -13,7 +13,8 @@ a = Analysis(
         # kittymind subpackages (PyInstaller may miss them without explicit listing)
         'kittymind', 'kittymind.core', 'kittymind.agent', 'kittymind.tools',
         'kittymind.tools.builtin', 'kittymind.events', 'kittymind.session',
-        'kittymind.memory', 'kittymind.callbacks',
+        'kittymind.memory', 'kittymind.common', 'kittymind.web',
+        'kittymind.web.search',
         # server modules
         'server', 'server.ws_server', 'server.rpc_handler',
         # websockets (v12+ uses importlib-based subpackage resolution)

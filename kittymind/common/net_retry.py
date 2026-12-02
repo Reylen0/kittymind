@@ -26,7 +26,7 @@ from typing import TypeVar
 
 import httpx
 
-from .config import cfg
+from ..config import cfg
 
 logger = logging.getLogger(__name__)
 

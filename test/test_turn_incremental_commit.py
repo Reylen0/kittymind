@@ -215,7 +215,7 @@ async def test_commit_compaction_is_a_noop_without_anything_to_compact(tmp_path)
 
 async def test_tool_ok_flag_is_persisted_by_the_incremental_commit(tmp_path):
     """工具失败（ok=False）时，这个标记要跟着同一步的增量提交落库——前端据此
-    判定成败（见 kittymind.encoding 的姊妹修复：ARCHITECTURE.md 同批 bug）。
+    判定成败（见 kittymind.common.encoding 的姊妹修复：architecture.md 同批 bug）。
     """
     class _FailingExecutor:
         async def execute(self, tool_call, session_id=None, guardrail_state=None):

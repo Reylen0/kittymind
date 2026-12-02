@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from ..base import BaseTool, ToolResult
 from ...config import cfg
-from ...web_extract import WebExtractError, extract_text, fetch_html
+from ...web.extract import WebExtractError, extract_text, fetch_html
 
 
 class WebExtractToolParam(BaseModel):

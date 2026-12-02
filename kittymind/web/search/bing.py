@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..net_retry import call_with_retry
+from ...common.net_retry import call_with_retry
 from .base import SearchResult
 
 
