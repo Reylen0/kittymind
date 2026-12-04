@@ -1,9 +1,11 @@
 import asyncio
 import contextlib
 import os
+import shutil
 import signal
 import sys
 from contextvars import ContextVar
+from functools import cache
 
 from pydantic import BaseModel, Field
 
@@ -14,6 +16,47 @@ from ._dangerous import find_dangerous
 
 # 由 KittyAgent 在每次 run_conversation 开始前设置
 bash_cwd: ContextVar[str] = ContextVar("bash_cwd", default=str(cfg.DEFAULT_WORKSPACE_DIR))
+
+
+@cache
+def _find_windows_bash() -> str | None:
+    """在 Windows 上定位真正的 bash.exe（通常随 Git for Windows 安装）。
+
+    create_subprocess_shell 在 Windows 上固定经 cmd.exe 执行，不是可选项。
+    模型习惯写的 POSIX 语法（管道、&&、Git Bash 风格的 /g/... 路径）在 cmd.exe
+    下会失败，报错是 Windows API 的路径未找到文案，模型拿不到换语法的信号，
+    于是反复重试同一种写法。这里优先找真 bash.exe，找不到再退化到 cmd.exe。
+    """
+    candidates: list[str] = []
+    # Git for Windows 可以装在任意盘符/目录（如 F:\git\Git），不能假设
+    # Program Files。git.exe 可能出现在 <root>\cmd、<root>\mingw64\bin、
+    # <root>\usr\bin 等多处，因此从它的实际位置逐级向上找含 bin\bash.exe
+    # 的祖先目录，而不是固定往上退两级。bin\bash.exe 是 Git Bash 的标准
+    # 启动器（会正确初始化 MSYS 环境），优先于 PATH 上的 usr\bin\bash.exe。
+    git = shutil.which("git")
+    if git:
+        cur = os.path.dirname(git)
+        for _ in range(4):
+            candidates += [
+                os.path.join(cur, "bin", "bash.exe"),
+                os.path.join(cur, "usr", "bin", "bash.exe"),
+            ]
+            parent = os.path.dirname(cur)
+            if parent == cur:
+                break
+            cur = parent
+    found = shutil.which("bash")
+    if found:
+        candidates.append(found)
+    candidates += [
+        r"C:\Program Files\Git\bin\bash.exe",
+        r"C:\Program Files (x86)\Git\bin\bash.exe",
+        os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Git", "bin", "bash.exe"),
+    ]
+    for candidate in candidates:
+        if os.path.isfile(candidate):
+            return candidate
+    return None
 
 
 class BashToolParam(BaseModel):
@@ -30,6 +73,9 @@ class BashTool(BaseTool):
     description: str = (
         "在本地执行 shell 命令并返回标准输出和标准错误。"
         "命令同步执行并有超时上限，请勿运行不会自行退出的长驻进程（如开发服务器、watch）。"
+        "工作目录已自动设为本轮工作区，通常无需 cd；确需切换时按所在 shell 的语法书写。"
+        "Windows 上若检测到 Git Bash 则按 POSIX 语法执行；未检测到时退化为 cmd.exe，"
+        "此时请改用 Windows 原生路径（盘符加完整路径），而非 Git Bash 的 /c/... 映射路径。"
     )
     param_class = BashToolParam
     # 走 asyncio 子进程而不是 subprocess.run + to_thread：后者的 task.cancel()
@@ -55,8 +101,19 @@ class BashTool(BaseTool):
 
         cwd = bash_cwd.get()
 
+        win_bash = _find_windows_bash() if sys.platform == "win32" else None
+
         try:
-            if sys.platform == "win32":
+            if sys.platform == "win32" and win_bash:
+                # 找到真 bash.exe：POSIX 语法（管道、&&、Git Bash 驱动器路径）按预期工作，
+                # 不必再经 cmd.exe 翻译。
+                proc = await asyncio.create_subprocess_exec(
+                    win_bash, "-c", command, cwd=cwd,
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+                )
+            elif sys.platform == "win32":
+                # 没有 Git Bash：退化到 cmd.exe——语义不同，失败时在结果里如实
+                # 标注，而不是让模型对着路径未找到的报错反复重试同一种 POSIX 写法。
                 proc = await asyncio.create_subprocess_shell(
                     command, cwd=cwd,
                     stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
@@ -98,6 +155,12 @@ class BashTool(BaseTool):
         if stdout: parts.append(stdout[:cfg.TOOL_MAX_OUTPUT])
         if stderr: parts.append(f"[stderr]\n{stderr[:cfg.TOOL_MAX_OUTPUT]}")
         if proc.returncode != 0: parts.append(f"[退出码: {proc.returncode}]")
+        if proc.returncode != 0 and sys.platform == "win32" and not win_bash:
+            parts.append(
+                "[提示: 本机未检测到 Git Bash，该命令实际由 cmd.exe 执行，"
+                "不支持管道/&&/Git-Bash 映射路径（/c/...）等 POSIX 语法，"
+                "请改用 cmd.exe 兼容写法或 Windows 原生路径]"
+            )
         content = "\n".join(parts) if len(parts) > 1 else parts[0] + "\n(无输出)"
         return ToolResult(proc.returncode == 0, content)
 
