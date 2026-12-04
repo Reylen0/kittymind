@@ -69,10 +69,12 @@ function oneLineArgs(args?: string): string {
 
 /**
  * 单张工具卡：头部（图标 + 工具名 + 状态）始终可见，点击头部折叠/展开
- * 入参与结果。默认展开——外层 ToolGroup 折叠时用户点开就是想看细节。
+ * 入参与结果。默认收起——展开 ToolGroup 先给出调用清单（名字 + 入参摘要，
+ * 见下方 tool-args-inline），要看某一项的完整入参与结果再点开这一项，
+ * 避免一次展开就被整批工具的长输出淹没。
  */
 export function ToolCard({ message }: { message: Message }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   const done = message.toolResult !== undefined
   const isErr = done && isToolError(message)
   const preview = oneLineArgs(message.toolArgs)
