@@ -109,7 +109,10 @@ class OpenAIAdapter(BaseLLMAdapter):
             response={"content": msg.content, "tool_calls": tool_calls},
             t0=t0,
         )
-        return LLMResponse(content=msg.content, tool_calls=tool_calls)
+        return LLMResponse(
+            content=msg.content, tool_calls=tool_calls,
+            finish_reason=resp.choices[0].finish_reason,
+        )
 
     async def async_stream_with_tools(
         self, messages: list[dict], tools: list[dict] | None = None, **kwargs
@@ -408,7 +411,7 @@ class AnthropicAdapter(BaseLLMAdapter):
             },
             t0=t0,
         )
-        return LLMResponse(content=text, tool_calls=tool_calls)
+        return LLMResponse(content=text, tool_calls=tool_calls, finish_reason=resp.stop_reason)
 
     async def async_stream_with_tools(
         self, messages: list[dict], tools: list[dict] | None = None, **kwargs

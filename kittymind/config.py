@@ -188,7 +188,7 @@ PERMISSION_ASK_TIMEOUT = 300
 
 # ── LLM ─────────────────────────────────────────────────────────
 LLM_TEMPERATURE  = 0.7
-LLM_MAX_TOKENS   = 4096   # 单次响应最大 token 数（Anthropic 必填，OpenAI 可选）
+LLM_MAX_TOKENS   = 8192   # 单次响应最大 token 数（Anthropic 必填，OpenAI 可选）
 
 # LLM 调用留档级别："off"（不记录）/ "on_error"（仅调用失败时记录，默认）/
 # "all"（成功失败都记录）。排查疑难问题时按需调高，默认只记错误避免日常堆积文件。
@@ -204,7 +204,7 @@ LLM_RETRY_BASE_DELAY   = 1.0   # 指数退避基础秒数：第 n 次重试等�
 # 环境变量优先级高于 settings.json：LLM_AUX_MODEL_ID / LLM_AUX_API_KEY / LLM_AUX_BASE_URL
 LLM_AUX_MODEL_ID    = ""
 LLM_AUX_TEMPERATURE = 0.3    # 摘要/抽取类任务需要稳定输出，温度低于主模型
-LLM_AUX_MAX_TOKENS  = 2048   # 摘要长度上限，防止小模型跑飞
+LLM_AUX_MAX_TOKENS  = 8192   # 思考型小模型的 reasoning token 也占这份预算，给足上限
 
 # ── 上下文压缩 ────────────────────────────────────────
 LLM_CONTEXT_WINDOW         = 1024_000  # 模型上下文窗口 token 数，settings.json 可覆盖

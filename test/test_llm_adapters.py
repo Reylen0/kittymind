@@ -152,6 +152,7 @@ def test_invoke_traces_usage_with_cache_tokens(monkeypatch, tmp_path):
 
     class _Resp:
         content = []
+        stop_reason = "end_turn"
         usage = _Usage(input_tokens=3, cache_read_input_tokens=50_000, output_tokens=2202)
 
     class _Client:

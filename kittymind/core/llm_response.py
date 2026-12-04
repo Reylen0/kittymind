@@ -25,6 +25,9 @@ class LLMResponse:
     """
     content: str | None = None
     tool_calls: list[dict] = field(default_factory=list)
+    # 原始 finish_reason（Anthropic 为 stop_reason）。调用方据此区分「模型确实
+    # 没话说」与「输出被 max_tokens 截断」——后者在思考型模型上常表现为空正文。
+    finish_reason: str | None = None
 
     def is_tool_call(self) -> bool:
         return len(self.tool_calls) > 0

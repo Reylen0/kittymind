@@ -400,7 +400,13 @@ def _llm_extract(history_text: str, llm, existing_catalog: str = "") -> list[dic
         text = response.content or ""
         payload = _extract_json_array(text)
         if payload is None:
-            log_parse_failure("记忆提取", text, "输出里找不到 JSON 数组")
+            detail = "输出里找不到 JSON 数组"
+            if not text.strip() and response.finish_reason in ("length", "max_tokens"):
+                detail = (
+                    f"模型思考耗尽 max_tokens（finish_reason={response.finish_reason}），"
+                    "正文为空；可调大 LLM_AUX_MAX_TOKENS"
+                )
+            log_parse_failure("记忆提取", text, detail)
             return []
         candidates = json.loads(payload)
         return [c for c in candidates if isinstance(c, dict)]

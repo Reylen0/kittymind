@@ -130,6 +130,7 @@ def _fake_openai_adapter(monkeypatch):
 
     class _Choice:
         message = _Msg()
+        finish_reason = "stop"
 
     class _Resp:
         choices = [_Choice()]

@@ -72,6 +72,7 @@ class _FakeInvokeAdapter:
         return self._result
 
 
+
 # ── invoke（非流式）──────────────────────────────────────────────
 
 @pytest.mark.parametrize("exc_factory", [_connection_error, _timeout_error,
