@@ -12,7 +12,7 @@
 
 const {
   app, BrowserWindow, ipcMain, globalShortcut,
-  Tray, Menu, nativeImage, screen, dialog,
+  Tray, Menu, nativeImage, screen, dialog, shell,
 } = require('electron')
 const { spawn } = require('child_process')
 const path      = require('path')
@@ -384,6 +384,36 @@ function setupAppMenu() {
 
 // ─── Window Factories ─────────────────────────────────────────────────────────
 
+// 聊天窗口里的链接不能让窗口本身导航走：一旦导航到网页，应用 UI 就被替换，
+// 而这个窗口没有地址栏和后退键，用户回不来。统一转交系统浏览器打开。
+const EXTERNAL_LINK_RE = /^(https?:|mailto:)/i
+
+function openLinkInBrowser(url) {
+  if (EXTERNAL_LINK_RE.test(url)) shell.openExternal(url)
+}
+
+function sameOrigin(a, b) {
+  try {
+    return new URL(a).origin === new URL(b).origin
+  } catch {
+    return false
+  }
+}
+
+function hardenChatNavigation(win) {
+  // target=_blank / window.open：不另开 Electron 窗口，交系统浏览器
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    openLinkInBrowser(url)
+    return { action: 'deny' }
+  })
+  // 普通 <a href> 点击：dev 下放行 Vite 同源跳转（HMR/刷新），其余阻止
+  win.webContents.on('will-navigate', (event, url) => {
+    if (VITE_DEV_URL && sameOrigin(url, VITE_DEV_URL)) return
+    event.preventDefault()
+    openLinkInBrowser(url)
+  })
+}
+
 function createChatWindow() {
   chatWin = new BrowserWindow({
     width:           WIN_SPEC.CHAT.w,
@@ -408,6 +438,7 @@ function createChatWindow() {
   } else {
     chatWin.loadFile(WIN_SPEC.CHAT.html)
   }
+  hardenChatNavigation(chatWin)
   chatWin.on('closed', () => {
     chatWin = null
     // In dev mode, quit the app when the main window is closed instead of
