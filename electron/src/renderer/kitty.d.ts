@@ -4,6 +4,26 @@ import type { SearchGroup } from './types'
 
 // Injected by electron/preload.js via contextBridge
 declare global {
+  /** 设置面板字段：后端白名单配置项（见 kittymind/settings_schema.py） */
+  interface SettingsField {
+    key: string
+    group: string
+    kind: 'int' | 'float' | 'bool' | 'str' | 'enum'
+    label: string
+    hint: string
+    value: unknown
+    default: unknown
+    /** 是否已被 ~/.kittymind/settings.json 覆盖（false = 用的代码默认值） */
+    overridden: boolean
+    /** 有同名环境变量覆盖，优先级高于 settings.json，改了面板也不会生效 */
+    env_override: boolean
+    /** 该项在对象构造期取值，改了要重启进程才生效 */
+    restart_required: boolean
+    minimum: number | null
+    maximum: number | null
+    choices: string[]
+  }
+
   interface Window {
     kitty?: {
       call(method: string, params?: Record<string, unknown>): Promise<unknown>
@@ -65,6 +85,18 @@ declare global {
       selectWorkspace(): Promise<string | null>
 
       agentStatus(): Promise<{ name: string; model: string; running_sessions: string[] }>
+
+      /** 设置面板：后端白名单配置项（密钥类不在其中） */
+      getSettings(): Promise<{
+        fields: SettingsField[]
+        settings_file: string
+        groups: string[]
+      } | null>
+      /** 批量写入；后端整批校验，任一项非法则不落盘。value 传 null = 恢复默认值 */
+      setSettings(values: Record<string, unknown>): Promise<{
+        saved: string[]
+        restart_required: string[]
+      } | { error: string }>
 
       windowControl(action: string): Promise<unknown>
       setNativeTheme?(opts: { color: string; symbolColor: string }): Promise<unknown>

@@ -19,6 +19,8 @@ interface Props {
   onRename:    (id: string, title: string) => void
   onToggleArchived: () => void
   onToggle:    () => void
+  /** 打开设置面板（左下角按钮） */
+  onOpenSettings: () => void
 }
 
 /** 删除确认弹窗的目标：会话直接删；工作区删除后其会话移回「对话」分组 */
@@ -256,7 +258,7 @@ function Highlight({ text, marks }: { text: string; marks: Array<[number, number
 export default function SessionList({
   sessions, workspaces, currentId, sidebarOpen, showArchived,
   onSelect, onCreate, onDelete, onDeleteWorkspace,
-  onArchive, onRename, onToggleArchived, onToggle,
+  onArchive, onRename, onToggleArchived, onToggle, onOpenSettings,
 }: Props) {
   const [searching,         setSearching]         = useState(false)
   const [query,             setQuery]             = useState('')
@@ -580,7 +582,7 @@ export default function SessionList({
       </div>  {/* /session-scroll */}
 
       <div className="sidebar-footer">
-        <button className="footer-settings-btn" title="设置">
+        <button className="footer-settings-btn" title="打开设置" onClick={onOpenSettings}>
           <IcoGear />
           <span>设置</span>
         </button>

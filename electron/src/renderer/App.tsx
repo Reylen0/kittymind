@@ -3,6 +3,7 @@ import TopBar from './TopBar'
 import SessionList from './SessionList'
 import ChatView from './ChatView'
 import UsagePanel from './UsagePanel'
+import SettingsPanel from './SettingsPanel'
 import type { Session, Workspace } from './types'
 import './style.css'
 
@@ -26,6 +27,7 @@ export default function App() {
   // 已挂载的会话视图，按访问顺序排列（见 MAX_LIVE_VIEWS）
   const [openIds,     setOpenIds]     = useState<string[]>([])
   const [usageOpen,   setUsageOpen]   = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   // 是否在侧栏里显示已归档会话。列表由后端按这个开关过滤（不在前端筛），
   // 所以它一变就要重新拉列表——见下面的 effect。
   const [showArchived, setShowArchived] = useState(false)
@@ -121,6 +123,7 @@ export default function App() {
           onRename={renameSession}
           onToggleArchived={() => setShowArchived(v => !v)}
           onToggle={() => setSidebarOpen(v => !v)}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
 
         <div className="main">
@@ -143,6 +146,7 @@ export default function App() {
       </div>
 
       {usageOpen && <UsagePanel onClose={() => setUsageOpen(false)} />}
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
     </div>
   )
 }

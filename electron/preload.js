@@ -110,6 +110,13 @@ contextBridge.exposeInMainWorld('kitty', {
       },
     }),
 
+  // 设置面板：后端白名单配置项（密钥类不在其中，永远读不到）
+  getSettings: () =>
+    ipcRenderer.invoke('ws:call', { method: 'config/list', params: {} }),
+  // 批量写入；后端整批校验，任一项非法则不落盘。value 传 null = 恢复默认值
+  setSettings: (values) =>
+    ipcRenderer.invoke('ws:call', { method: 'config/set', params: { values } }),
+
   // Window / edit controls (custom TopBar)
   windowControl: (action) => ipcRenderer.invoke('window:control', action),
 

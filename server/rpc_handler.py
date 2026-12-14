@@ -48,6 +48,8 @@ class RpcHandler:
             "session/rename":           self._session_rename,
             "agent/status":             self._agent_status,
             "usage/report":             self._usage_report,
+            "config/list":              self._config_list,
+            "config/set":               self._config_set,
             "workspace/list":           self._workspace_list,
             "workspace/create":         self._workspace_create,
             "workspace/delete":         self._workspace_delete,
@@ -403,6 +405,32 @@ class RpcHandler:
             "model": self.agent.llm.model,
             "running_sessions": list(self._tasks.keys()),
         })
+
+    # ──────────────────────────────────────────────────────────────
+    # config/*
+    # ──────────────────────────────────────────────────────────────
+
+    async def _config_list(self, req_id: Any, params: dict) -> None:
+        """面板字段 + 当前值。只读白名单（密钥类不在其中，见 settings_schema）。"""
+        from kittymind.settings_schema import SettingsError, list_settings
+
+        try:
+            await self._result(req_id, list_settings())
+        except SettingsError as e:
+            await self._error(req_id, str(e))
+
+    async def _config_set(self, req_id: Any, params: dict) -> None:
+        """校验并落盘一批修改；任何一项非法则整批拒绝、一个字节都不写。"""
+        from kittymind.settings_schema import SettingsError, apply_settings
+
+        values = params.get("values")
+        if not isinstance(values, dict) or not values:
+            await self._error(req_id, "values must be a non-empty object")
+            return
+        try:
+            await self._result(req_id, apply_settings(values))
+        except SettingsError as e:
+            await self._error(req_id, str(e))
 
     # ──────────────────────────────────────────────────────────────
     # usage/report
