@@ -54,7 +54,6 @@ class BaseAgentLLM:
         self.api_key = api_key or os.getenv("LLM_API_KEY")
         self.base_url = base_url or os.getenv("LLM_BASE_URL")
         self.timeout = timeout or int(os.getenv("LLM_TIMEOUT", "60"))
-        # 默认值在调用时求值；用 is None 判空以保留显式传入的 0.0
         self.temperature = cfg.LLM_TEMPERATURE if temperature is None else temperature
         self.max_tokens = max_tokens
         self.kwargs = kwargs
@@ -69,7 +68,7 @@ class BaseAgentLLM:
         self._client = create_adapter(self.model, self.api_key, self.base_url, self.timeout)
 
     def _base_kwargs(self, kwargs: dict) -> dict:
-        """合并调用级参数与默认值；**不修改调用方传入的 kwargs**（此前用 pop 原地改）。"""
+        """合并调用级参数与默认值；**不修改调用方传入的 kwargs**。"""
         rest = dict(kwargs)
         call_kwargs = {"temperature": rest.pop("temperature", self.temperature)}
         if self.max_tokens:

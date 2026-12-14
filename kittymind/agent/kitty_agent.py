@@ -288,10 +288,6 @@ class KittyAgent(Agent):
             compressor=compressor,
             session_id=session_id,
             effective_workspace_id=effective_workspace_id,
-            # 与 messages 末尾的用户消息共用同一个 dict 对象（不是内容相同的
-            # 两份拷贝）：增量提交给它打 `_seq` 时，两份视图原地同步可见，
-            # 跟循环里 assistant_msg / tool result 的共享写法一致。续跑没有
-            # 新用户消息，turn_messages 从空列表开始。
             turn_messages=[messages[-1]] if append_user else [],
         )
         return turn, cwd_path
