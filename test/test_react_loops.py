@@ -154,7 +154,7 @@ def make_agent(steps, *, max_iterations=30, memory=None, session_manager=None):
         name="t", llm=llm, system_prompt="sp", tools=[],
         max_iterations=max_iterations,
         memory=memory, session_manager=session_manager,
-        aux_llm=None, interactive=False,
+        aux_llm=None,
     )
     rec.attach(agent.event_bus)
     agent.tool_executor = _RecordingExecutor()

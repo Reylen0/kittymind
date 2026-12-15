@@ -275,7 +275,7 @@ async def test_run_conversation_root_false_does_not_reset_budget():
     try:
         agent = KittyAgent(
             name="sub", llm=_DoneLLM(), system_prompt="sp", tools=[],
-            aux_llm=None, interactive=False,
+            aux_llm=None,
         )
         result = "".join([
             chunk async for chunk in

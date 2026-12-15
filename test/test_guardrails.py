@@ -16,14 +16,16 @@ from kittymind.tools.base import BaseTool, ToolResult
 
 @pytest.fixture
 def ctrl():
-    """交互态控制器（warn 不 block）。"""
-    return GuardrailController(interactive=True)
+    """默认控制器（按 HARD_STOP 配置决定是否 block）。"""
+    return GuardrailController()
 
 
 @pytest.fixture
-def hard_ctrl():
-    """非交互态控制器（启用 block）。"""
-    return GuardrailController(interactive=False)
+def warn_only_ctrl(monkeypatch):
+    """显式关掉 HARD_STOP 的控制器（仅 warn 不 block）。"""
+    from kittymind.config import cfg
+    monkeypatch.setattr(cfg, "TOOL_GUARDRAIL_HARD_STOP", False)
+    return GuardrailController()
 
 
 @pytest.fixture
@@ -44,20 +46,26 @@ def test_exact_failure_warn(ctrl, state):
             assert dec.action == "warn"
             assert "相同参数" in dec.message
 
-def test_exact_failure_no_block_in_interactive(ctrl, state):
-    """交互态：即使超过 block 阈值也不 block（only warn）。"""
-    args = {"command": "cat /nope"}
-    for _ in range(10):
-        dec = ctrl.after_call(state, "bash", args, "Error: no such file", True)
-    assert dec.action == "warn"  # 不是 block
+def test_exact_failure_blocks_by_default(ctrl, state):
+    """默认 block：长任务里用户多半不在盯着，不能只提示。
 
-def test_exact_failure_block_in_hard_stop(hard_ctrl, state):
-    """非交互态：超 block 阈值时 before_call 应 block（任意 block code）。"""
+    每次失败结果不同，避免被无条件生效的 identical_streak_block 抢答——
+    断言到具体 code，确保验的是 hard_stop 那条路径。
+    """
     args = {"command": "cat /nope"}
-    for _ in range(5):
-        hard_ctrl.after_call(state, "bash", args, "Error: no such file", True)
-    dec = hard_ctrl.before_call(state, "bash", args)
+    for i in range(5):
+        ctrl.after_call(state, "bash", args, f"Error: no such file ({i})", True)
+    dec = ctrl.before_call(state, "bash", args)
     assert dec.is_block
+    assert dec.code == "exact_failure_block"
+
+def test_exact_failure_warn_only_when_hard_stop_disabled(warn_only_ctrl, state):
+    """显式关掉 HARD_STOP 后，退回只提示（before_call 不拦）。"""
+    args = {"command": "cat /nope"}
+    for i in range(10):
+        warn_only_ctrl.after_call(state, "bash", args, f"Error: no such file ({i})", True)
+    dec = warn_only_ctrl.before_call(state, "bash", args)
+    assert not dec.is_block
 
 
 # ── GuardrailController — 同工具不同参失败 warn ─────────────────────
@@ -113,8 +121,8 @@ def test_no_progress_different_results_resets(ctrl, state):
 
 # ── GuardrailController — 连续相同调用流（取代 gate-0）──────────────
 
-def test_identical_streak_block_interactive(ctrl, state):
-    """交互态下连续 3 次相同 (sig, result) 也会 block。"""
+def test_identical_streak_blocks_unconditionally(ctrl, state):
+    """连续 3 次相同 (sig, result) 无条件 block，不受 HARD_STOP 影响。"""
     args = {"path": "x"}
     result = "same"
     # 第 1、2 次不触发（count=1,2）
@@ -216,7 +224,7 @@ def _make_call(name="fake", args=None):
 async def test_executor_block_skips_execution():
     """守护栏 block 时工具不执行，返回合成结果。"""
     tool = _FakeTool("ok")
-    ctrl = GuardrailController(interactive=True)
+    ctrl = GuardrailController()
     reg = _FakeRegistry(tool)
     executor = ToolExecutor(reg, guardrail=ctrl)
 
@@ -237,7 +245,7 @@ async def test_executor_block_skips_execution():
 async def test_executor_warn_appends_guidance():
     """守护栏 warn 时工具结果尾部追加中文指导。"""
     tool = _FakeTool("Error: fail", ok=False)
-    ctrl = GuardrailController(interactive=True)
+    ctrl = GuardrailController()
     reg = _FakeRegistry(tool)
     executor = ToolExecutor(reg, guardrail=ctrl)
 
@@ -267,7 +275,7 @@ async def test_executor_hard_deny_without_ask_fn():
 async def test_executor_fresh_turn_context_resets_guardrail():
     """新建一份 GuardrailTurnState 就是从零开始，不需要专门的 begin_turn 方法。"""
     tool = _FakeTool("Error: fail", ok=False)
-    ctrl = GuardrailController(interactive=True)
+    ctrl = GuardrailController()
     reg = _FakeRegistry(tool)
     executor = ToolExecutor(reg, guardrail=ctrl)
 

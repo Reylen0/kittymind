@@ -8,7 +8,7 @@
   2. 同工具连环失败：同工具不同参数连续报错（warn M 次后 block）
   3. 无进展空转：幂等只读工具反复返回相同结果（warn N 次后 block）
 
-额外：连续相同调用流（同 sig+同 result）达阈值则无条件 block，不受 warn/hard_stop 两态区分影响。
+额外：连续相同调用流（同 sig+同 result）达阈值则无条件 block，先于 hard_stop 开关判断。
 
 失败判定（failed）的唯一来源是 executor 从工具显式返回的 ToolResult.ok，
 本模块只消费这个判定，不解析工具输出文本内容。
@@ -131,9 +131,9 @@ class GuardrailController:
     天然不会互相影响，无论是否并发执行。
     """
 
-    def __init__(self, interactive: bool = True):
-        # 交互态默认只警告；非交互态或全局 HARD_STOP 配置时启用 block
-        self.hard_stop_enabled: bool = cfg.TOOL_GUARDRAIL_HARD_STOP or (not interactive)
+    def __init__(self):
+        # block 只是回一条工具错误逼模型换策略，并不中止本轮；代价远小于放任循环。
+        self.hard_stop_enabled: bool = cfg.TOOL_GUARDRAIL_HARD_STOP
         self.warn_enabled: bool = cfg.TOOL_GUARDRAIL_WARN_ENABLED
 
     # ── 执行前决策 ──────────────────────────────────────────
@@ -144,7 +144,7 @@ class GuardrailController:
         """执行前判断是否阻断。"""
         sig = ToolCallSignature.from_call(name, args)
 
-        # 连续相同调用流 block（两态都生效）
+        # 连续相同调用流 block（无条件，先于 hard_stop 判断）
         if (state.streak_sig == sig
                 and state.streak_count >= cfg.GUARD_IDENTICAL_STREAK_BLOCK):
             return self._make("block", "identical_streak_block", name, state.streak_count)

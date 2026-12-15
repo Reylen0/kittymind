@@ -219,14 +219,14 @@ COMPRESS_COOLDOWN_SECONDS  = 300      # 反抖动冷却秒数（内存态 monoto
 # ── 工具守护栏 ────────────────────────────────────────
 TOOL_GUARDRAIL_ENABLED       = True   # 是否启用守护栏（False 则完全跳过）
 TOOL_GUARDRAIL_WARN_ENABLED  = True   # 是否输出 warn 提示（False 则仅 block 不提示）
-TOOL_GUARDRAIL_HARD_STOP     = False  # 交互态默认不硬停；非交互态由 interactive=False 强制开
+TOOL_GUARDRAIL_HARD_STOP     = True   # 达到阈值直接拦截（False = 只提示）
 GUARD_EXACT_FAIL_WARN        = 2      # 同工具同参失败：warn 阈值
 GUARD_EXACT_FAIL_BLOCK       = 5      # 同工具同参失败：block 阈值（hard_stop 态）
 GUARD_SAME_TOOL_FAIL_WARN    = 3      # 同工具不同参失败：warn 阈值
 GUARD_SAME_TOOL_FAIL_BLOCK   = 8      # 同工具不同参失败：block 阈值（hard_stop 态）
 GUARD_NO_PROGRESS_WARN       = 2      # 幂等工具无进展：warn 阈值
 GUARD_NO_PROGRESS_BLOCK      = 5      # 幂等工具无进展：block 阈值（hard_stop 态）
-GUARD_IDENTICAL_STREAK_BLOCK = 3      # 连续完全相同调用：block 阈值（warn/hard_stop 两态均生效）
+GUARD_IDENTICAL_STREAK_BLOCK = 3      # 连续完全相同调用：block 阈值（不受 HARD_STOP 影响）
 
 # ── 工具审计与脱敏 ────────────────────────────────────
 TOOL_AUDIT_ENABLED        = True   # 是否记录工具调用审计（SQLite + JSONL 双写）

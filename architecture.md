@@ -476,7 +476,7 @@ MCP 工具（名字以 `mcp__` 开头）默认必须审批，除非 `mcp.json` �
 3. 幂等工具无进展（相同结果重复）→ warn N 次后 block；
 4. **连续完全相同调用**（同签名同结果）达 `GUARD_IDENTICAL_STREAK_BLOCK` → 无条件 block（两种模式都生效）。
 
-交互态默认只 warn；非交互态（`interactive=False`）或 `TOOL_GUARDRAIL_HARD_STOP` 才真正 block。失败判定只消费 `ToolResult.ok`，不解析文本。
+所有调用路径一律 block（不再区分交互/无人值守）：block 只是回一条工具错误逼模型换策略、不中止本轮，代价远小于放任循环。`TOOL_GUARDRAIL_HARD_STOP=False` 可退回仅提示。失败判定只消费 `ToolResult.ok`，不解析文本。
 
 关键方法：`before_call`（block 判定）、`after_call`（更新计数、返回 warn）、`_handle_failure`、`_handle_success`、`_make`。
 

@@ -61,7 +61,7 @@ def _make_agent(tmp_path, steps):
     agent = KittyAgent(
         name="t", llm=_CrashingLLM(steps), system_prompt="sp", tools=[],
         session_manager=SessionManager(db_path=tmp_path / "s.db"),
-        aux_llm=None, interactive=False,
+        aux_llm=None,
     )
     agent.tool_executor = _RecordingExecutor()
     return agent

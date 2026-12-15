@@ -69,7 +69,7 @@ def _make_agent(tmp_path, steps):
     sm = SessionManager(db_path=tmp_path / "s.db")
     agent = KittyAgent(
         name="t", llm=_ScriptedLLM(steps), system_prompt="sp", tools=[],
-        session_manager=sm, aux_llm=None, interactive=False,
+        session_manager=sm, aux_llm=None,
     )
     return agent, sm
 

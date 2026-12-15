@@ -136,8 +136,6 @@ class KittyAgent(Agent):
         memory: MemoryStore | None = None,
         skill_store=None,
         ask_fn=None,
-        # 是否是交互式，决定是否启用工具守护栏block（非交互态或全局 HARD_STOP 配置时启用 block）
-        interactive: bool = True,
     ):
         super().__init__(name, llm, system_prompt, description)
         # 默认值在调用时求值，避免写成函数默认参数被 import 期钉死（cfg.reload() 会改不动）
@@ -146,7 +144,7 @@ class KittyAgent(Agent):
         self.tool_registry = ToolRegistry()
         for tool in self.tools:
             self.tool_registry.register(tool)
-        guardrail = GuardrailController(interactive) if cfg.TOOL_GUARDRAIL_ENABLED else None
+        guardrail = GuardrailController() if cfg.TOOL_GUARDRAIL_ENABLED else None
         audit = get_tool_audit_log() if cfg.TOOL_AUDIT_ENABLED else None
         self.tool_executor = ToolExecutor(
             self.tool_registry, ask_fn=ask_fn, guardrail=guardrail, audit=audit

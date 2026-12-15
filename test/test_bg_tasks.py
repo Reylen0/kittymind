@@ -36,7 +36,7 @@ async def _noop_recall(self, messages, input_text, session_id):
 @pytest.fixture
 def agent(monkeypatch):
     monkeypatch.setattr(KittyAgent, "_inject_memory_recall", _noop_recall)
-    return KittyAgent(name="t", llm=_FakeLLM(), memory=MagicMock(), interactive=False)
+    return KittyAgent(name="t", llm=_FakeLLM(), memory=MagicMock())
 
 
 async def _collect(agent):

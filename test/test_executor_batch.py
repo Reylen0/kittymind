@@ -201,7 +201,7 @@ async def test_sequential_barrier_preserves_guardrail_escalation():
     reg = _MapRegistry({
         "bash": _ProbeTool(name="bash", result="Error: fail", ok=False, safe=False),
     })
-    executor = ToolExecutor(reg, guardrail=GuardrailController(interactive=True))
+    executor = ToolExecutor(reg, guardrail=GuardrailController())
     call = _call("bash", args={"cmd": "x"})
     results = await executor.execute_batch([call, dict(call, id="call_b")])
     assert "守护栏警告" not in results[0]["content"]
